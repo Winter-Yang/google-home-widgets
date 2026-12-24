@@ -108,18 +108,11 @@
     let bottom = formBottom;
     for (const el of document.querySelectorAll("a, button")) {
       const rect = el.getBoundingClientRect();
-      if (rect.height > 0 && rect.height < 64 && rect.width > 36 && rect.top >= formBottom - 8 && rect.top < formBottom + 130) {
+      if (rect.height >= 28 && rect.height < 64 && rect.width > 36 && rect.top >= formBottom - 8 && rect.top < formBottom + 130) {
         bottom = Math.max(bottom, rect.bottom);
       }
     }
     return { formBottom, bottom };
-  }
-
-  function placeTop(estimatedHeight) {
-    const anchor = googleAnchorBottom();
-    const preferred = anchor.bottom + 16;
-    const maxTop = Math.max(anchor.formBottom + 12, window.innerHeight - estimatedHeight - 10);
-    return Math.min(preferred, maxTop);
   }
 
   function positionStyle(key, fallback) {
@@ -127,28 +120,7 @@
     if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
       return `left:${pos.x}%;top:${pos.y}%;`;
     }
-    return fallback;
-  }
-
-  function defaultStockStyle() {
-    const top = placeTop(188);
-    const width = Math.min(460, window.innerWidth * 0.44);
-    const left = Math.max(24, (window.innerWidth - width) / 2 - 36);
-    return `left:${left}px;top:${top}px;`;
-  }
-
-  function defaultLinkStyle(index) {
-    const top = placeTop(188) + 8;
-    const width = Math.min(460, window.innerWidth * 0.44);
-    const left = Math.max(24, (window.innerWidth - width) / 2 - 36) + width + 28 + index * 72;
-    return `left:${left}px;top:${top}px;`;
-  }
-
-  function defaultAddStyle() {
-    const top = placeTop(188) + 8;
-    const width = Math.min(460, window.innerWidth * 0.44);
-    const left = Math.max(24, (window.innerWidth - width) / 2 - 36) + width + 28 + state.links.length * 72;
-    return `left:${left}px;top:${top}px;`;
+    return fallback || "";
   }
 
   function render() {
@@ -175,7 +147,7 @@
 
     const links = state.links.map((link, index) => {
       const key = "link-" + link.id;
-      return `<button type="button" class="drag-item shortcut" data-drag="${key}" data-url="${escapeAttr(link.url)}" style="${positionStyle(key, defaultLinkStyle(index))}" aria-label="${escapeAttr(link.name)}，打开 ${escapeAttr(link.url)}">
+      return `<button type="button" class="drag-item shortcut" data-drag="${key}" data-url="${escapeAttr(link.url)}" style="${positionStyle(key)}" aria-label="${escapeAttr(link.name)}，打开 ${escapeAttr(link.url)}">
         <span class="shortcut-icon">${escapeHtml(link.name.slice(0, 1))}</span>
         <span class="shortcut-name">${escapeHtml(link.name)}</span>
         <span class="shortcut-remove" data-remove-link="${escapeAttr(link.id)}" aria-label="移除 ${escapeAttr(link.name)}">×</span>
@@ -187,12 +159,12 @@
       .shortcut-name { color: ${darkPage ? "#f7fbff" : "#3c4043"}; text-shadow: ${darkPage ? "0 1px 2px rgba(0,0,0,.55)" : "none"}; }
     </style>
       <div class="layer" id="layer">
-        <section class="drag-item stock-widget" data-drag="stock" style="${positionStyle("stock", defaultStockStyle())}" aria-label="A股">
+        <section class="drag-item stock-widget" data-drag="stock" style="${positionStyle("stock")}" aria-label="A股">
           <ul class="stock-list">${rows || `<li class="empty">还没有股票，点右上角添加</li>`}</ul>
           <button type="button" class="card-edit" id="edit-stocks" aria-label="编辑股票">编辑</button>
         </section>
         ${links}
-        <button type="button" class="shortcut add-shortcut" id="add-link" style="${positionStyle("add", defaultAddStyle())}" aria-label="添加自定义链接">
+        <button type="button" class="shortcut add-shortcut" id="add-link" style="${positionStyle("add")}" aria-label="添加自定义链接">
           <span class="shortcut-icon add-icon">+</span>
           <span class="shortcut-name">添加</span>
         </button>
@@ -218,27 +190,54 @@
       </div>`;
 
     bindUi();
-    keepClearOfFooter();
+    layoutWidgets();
   }
 
-  function footerTop() {
-    const link = [...document.querySelectorAll("a")].find((a) => /关于 Google|About/.test((a.innerText || "").trim()));
-    return link ? link.getBoundingClientRect().top : window.innerHeight - 36;
-  }
-
-  function keepClearOfFooter() {
-    if (state.positions.stock) return;
+  function layoutWidgets() {
     const card = shadow.querySelector(".stock-widget");
     if (!card) return;
-    const rect = card.getBoundingClientRect();
-    const limit = footerTop() - 8;
-    if (rect.bottom <= limit) return;
-    const formBottom = googleAnchorBottom().formBottom;
-    const top = Math.max(formBottom + 10, limit - rect.height);
-    card.style.top = top + "px";
-    shadow.querySelectorAll(".shortcut").forEach((icon) => {
-      if (state.positions[icon.getAttribute("data-drag")] || icon.id === "add-link" && state.positions.add) return;
-      icon.style.top = top + 8 + "px";
+    const anchorBottom = googleAnchorBottom().bottom;
+    if (state.positions.stock) {
+      const savedTop = (state.positions.stock.y / 100) * window.innerHeight;
+      if (savedTop < anchorBottom + 8) {
+        delete state.positions.stock;
+        saveState();
+      }
+    }
+    const icons = [...shadow.querySelectorAll(".shortcut")];
+    const cardWidth = card.offsetWidth;
+    const iconSlot = 72;
+    const groupWidth = cardWidth + 24 + icons.length * iconSlot;
+    const groupLeft = Math.max(16, (window.innerWidth - groupWidth) / 2);
+    const minTop = anchorBottom + 8;
+    let top = anchorBottom + 12;
+    const footer = [...document.querySelectorAll("a")].find((a) => /关于 Google|About/.test((a.innerText || "").trim()));
+    const footerTop = footer ? footer.getBoundingClientRect().top : window.innerHeight - 36;
+    const maxTop = footerTop - card.offsetHeight - 6;
+    if (maxTop >= minTop) top = Math.min(top, maxTop);
+    else top = minTop;
+
+    if (!state.positions.stock) {
+      card.style.left = groupLeft + "px";
+      card.style.top = top + "px";
+    }
+
+    const cardRect = card.getBoundingClientRect();
+    let iconLeft = cardRect.right + 24;
+    const iconTop = cardRect.top + 10;
+    const fitsRight = iconLeft + icons.length * iconSlot <= window.innerWidth - 12;
+
+    icons.forEach((icon, index) => {
+      const key = icon.id === "add-link" ? "add" : icon.getAttribute("data-drag");
+      if (state.positions[key]) return;
+      if (fitsRight) {
+        icon.style.left = iconLeft + "px";
+        icon.style.top = iconTop + "px";
+        iconLeft += iconSlot;
+      } else {
+        icon.style.left = cardRect.left + index * iconSlot + "px";
+        icon.style.top = cardRect.bottom + 14 + "px";
+      }
     });
   }
 
@@ -433,26 +432,26 @@
     .drag-item { position:absolute; touch-action:none; cursor:grab; }
     .drag-item.dragging { cursor:grabbing; z-index:3; }
     .stock-widget {
-      width:min(460px, 44vw);
+      width:min(380px, 36vw);
       background:#fff;
-      border-radius:22px;
+      border-radius:18px;
       box-shadow:0 10px 24px rgba(28,40,52,.14);
-      padding:16px 20px 14px;
+      padding:12px 16px 10px;
       box-sizing:border-box;
     }
-    .stock-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:14px; }
+    .stock-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
     .stock-row {
       display:grid;
-      grid-template-columns:84px minmax(0,1fr) 68px 16px;
+      grid-template-columns:72px minmax(0,1fr) 58px 14px;
       align-items:center;
-      column-gap:12px;
+      column-gap:10px;
     }
-    .stock-name { font-size:15px; font-weight:400; line-height:1.25; color:#2c333a; white-space:nowrap; }
-    .stock-code { margin-top:4px; font-size:12px; line-height:1.2; color:#9aa3ad; }
-    .spark { display:block; width:100%; height:36px; }
+    .stock-name { font-size:13px; font-weight:400; line-height:1.25; color:#2c333a; white-space:nowrap; }
+    .stock-code { margin-top:3px; font-size:11px; line-height:1.2; color:#9aa3ad; }
+    .spark { display:block; width:100%; height:28px; }
     .stock-quote { text-align:right; }
-    .stock-pct { font-size:16px; font-weight:400; line-height:1.2; font-variant-numeric:tabular-nums; color:#2c333a; }
-    .stock-price { margin-top:4px; font-size:12px; font-weight:400; line-height:1.2; color:#9aa3ad; font-variant-numeric:tabular-nums; }
+    .stock-pct { font-size:14px; font-weight:400; line-height:1.2; font-variant-numeric:tabular-nums; color:#2c333a; }
+    .stock-price { margin-top:3px; font-size:11px; font-weight:400; line-height:1.2; color:#9aa3ad; font-variant-numeric:tabular-nums; }
     .down { color:#5eae72; }
     .up { color:#d4655c; }
     .row-remove, .shortcut-remove {
