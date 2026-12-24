@@ -224,7 +224,7 @@
 
     const cardRect = card.getBoundingClientRect();
     let iconLeft = cardRect.right + 24;
-    const iconTop = cardRect.top + 10;
+    const iconTop = cardRect.top;
     const fitsRight = iconLeft + icons.length * iconSlot <= window.innerWidth - 12;
 
     icons.forEach((icon, index) => {
@@ -443,14 +443,14 @@
     .stock-row {
       display:grid;
       grid-template-columns:72px minmax(0,1fr) 58px 14px;
-      align-items:center;
+      align-items:start;
       column-gap:10px;
     }
     .stock-name { font-size:13px; font-weight:400; line-height:1.25; color:#2c333a; white-space:nowrap; }
     .stock-code { margin-top:3px; font-size:11px; line-height:1.2; color:#9aa3ad; }
-    .spark { display:block; width:100%; height:28px; }
+    .spark { display:block; width:100%; height:28px; margin-top:1px; }
     .stock-quote { text-align:right; }
-    .stock-pct { font-size:14px; font-weight:400; line-height:1.2; font-variant-numeric:tabular-nums; color:#2c333a; }
+    .stock-pct { font-size:14px; font-weight:400; line-height:1.25; font-variant-numeric:tabular-nums; color:#2c333a; }
     .stock-price { margin-top:3px; font-size:11px; font-weight:400; line-height:1.2; color:#9aa3ad; font-variant-numeric:tabular-nums; }
     .down { color:#5eae72; }
     .up { color:#d4655c; }
