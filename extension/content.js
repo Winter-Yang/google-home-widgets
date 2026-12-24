@@ -33,7 +33,7 @@
     return new Promise((resolve) => {
       chrome.storage.local.get(["widgetState"], (res) => {
         const saved = res.widgetState;
-        if (saved && Array.isArray(saved.stocks) && saved.stocks.length) {
+        if (saved && Array.isArray(saved.stocks)) {
           state.stocks = saved.stocks.filter((c) => /^\d{6}$/.test(c));
         }
         if (saved && Array.isArray(saved.links)) state.links = saved.links;
@@ -160,7 +160,7 @@
     </style>
       <div class="layer" id="layer">
         <section class="drag-item stock-widget" data-drag="stock" style="${positionStyle("stock")}" aria-label="A股">
-          <ul class="stock-list">${rows || `<li class="empty">还没有股票，点右上角添加</li>`}</ul>
+          <ul class="stock-list">${rows || `<li class="empty">还没有股票，点编辑添加</li>`}</ul>
           <button type="button" class="card-edit" id="edit-stocks" aria-label="编辑股票">编辑</button>
         </section>
         ${links}
@@ -436,7 +436,7 @@
       background:#fff;
       border-radius:18px;
       box-shadow:0 10px 24px rgba(28,40,52,.14);
-      padding:12px 16px 10px;
+      padding:12px 16px 22px;
       box-sizing:border-box;
     }
     .stock-list { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px; }
@@ -455,12 +455,13 @@
     .down { color:#5eae72; }
     .up { color:#d4655c; }
     .row-remove, .shortcut-remove {
+      position:relative; z-index:2;
       border:0; background:transparent; color:#9aa3ad; cursor:pointer; padding:0; font-size:14px; line-height:1;
       opacity:0;
     }
     .stock-widget:hover .row-remove, .shortcut:hover .shortcut-remove { opacity:1; }
     .card-edit {
-      position:absolute; right:12px; top:8px; border:0; background:transparent;
+      position:absolute; left:12px; bottom:6px; z-index:1; border:0; background:transparent;
       color:#9aa3ad; font-size:12px; cursor:pointer; opacity:0;
     }
     .stock-widget:hover .card-edit { opacity:1; }
